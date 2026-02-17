@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "healthcare-claim-analyzer"
+version = "0.1.0"
+description = "Django app for healthcare claim validation and submission via ClaimMD"
+requires-python = ">=3.11"
+dependencies = [
+    "Django>=4.2,<6.0",
+    "djangorestframework>=3.14",
+    "celery[redis]>=5.3",
+    "anthropic>=0.40",
+    "httpx>=0.27",
+    "django-encrypted-model-fields>=0.6",
+    "django-filter>=23.5",
+    "django-auditlog>=2.3",
+    "django-environ>=0.11",
+    "python-dateutil>=2.8",
+    "pydantic>=2.5",
+    "mcp>=1.0",
+    "psycopg2-binary>=2.9",
+]
+
+[project.optional-dependencies]
+openai = [
+    "openai>=1.0",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-django>=4.7",
+    "pytest-asyncio>=0.23",
+    "factory-boy>=3.3",
+    "responses>=0.25",
+    "coverage>=7.4",
+    "ruff>=0.2",
+    "mypy>=1.8",
+    "django-stubs>=4.2",
+    "openai>=1.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["claim_analyzer*", "config*", "mcp_server*"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
