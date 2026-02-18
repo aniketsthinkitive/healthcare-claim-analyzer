@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClaimGuard - Healthcare Claim Validator</title>
+<style>
+:root {
+    --primary: #1a5276;
+    --primary-light: #2980b9;
+    --primary-lighter: #d6eaf8;
+    --bg: #f0f3f7;
+    --surface: #ffffff;
+    --text: #2c3e50;
+    --text-muted: #7f8c8d;
+    --error: #e74c3c;
+    --error-bg: #fdedec;
+    --warning: #e67e22;
+    --warning-bg: #fef5e7;
+    --info: #3498db;
+    --info-bg: #ebf5fb;
+    --success: #27ae60;
+    --success-bg: #eafaf1;
+    --ai-purple: #8e44ad;
+    --border: #dce1e8;
+    --radius: 8px;
+    --shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    font-size: 14px;
+}
+
+/* Header */
+.header {
+    background: linear-gradient(135deg, var(--primary), #1a6fa0);
+    color: white;
+    padding: 12px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+}
+.header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+.header .tagline { font-size: 12px; opacity: 0.8; margin-left: 12px; }
+.header-right { display: flex; gap: 16px; align-items: center; }
+.status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.15);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+}
+.status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #95a5a6;
+}
+.status-dot.connected { background: #2ecc71; }
+.status-dot.error { background: #e74c3c; }
+
+/* Layout */
+.main {
+    display: grid;
+    grid-template-columns: 1fr 400px;
+    gap: 20px;
+    max-width: 1360px;
+    margin: 20px auto;
+    padding: 0 20px;
+}
+@media (max-width: 1024px) {
+    .main { grid-template-columns: 1fr; }
+}
+
+/* Cards */
+.card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 16px;
+}
+.card-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Fieldsets */
+.fieldset {
+    border: none;
+    border-left: 3px solid var(--primary-lighter);
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    background: var(--bg);
+    border-radius: 0 var(--radius) var(--radius) 0;
+}
+.fieldset-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--primary);
+    margin-bottom: 10px;
+}
+.field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+}
+.field-group { display: flex; flex-direction: column; }
+.field-group label {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+}
+.field-group input, .field-group select {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 13px;
+    background: white;
+}
+.field-group input:focus, .field-group select:focus {
+    outline: none;
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 2px var(--primary-lighter);
+}
+.field-wide { grid-column: span 2; }
+
+/* Diagnosis rows */
+.dx-rows { display: flex; flex-direction: column; gap: 6px; }
+.dx-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.dx-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary);
+    min-width: 28px;
+}
+.dx-row input.dx-code { width: 80px; }
+.dx-row input.dx-desc { flex: 1; }
+
+/* Service lines table */
+.lines-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.lines-table th {
+    background: var(--primary);
+    color: white;
+    padding: 6px 8px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+}
+.lines-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border);
+}
+.lines-table td input {
+    width: 100%;
+    height: 28px;
+    padding: 0 4px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    font-size: 13px;
+}
+.lines-table tr:hover { background: #f8f9fa; }
+.col-narrow { width: 50px; }
+.col-med { width: 80px; }
+
+/* Buttons */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary {
+    background: var(--primary);
+    color: white;
+}
+.btn-primary:hover:not(:disabled) { background: var(--primary-light); }
+.btn-ai {
+    background: linear-gradient(135deg, var(--ai-purple), var(--primary-light));
+    color: white;
+}
+.btn-ai:hover:not(:disabled) {
+    background: linear-gradient(135deg, #7d3c98, #2471a3);
+}
+.btn-secondary {
+    background: var(--primary-lighter);
+    color: var(--primary);
+}
+.btn-secondary:hover { background: #c2dbef; }
+.btn-ghost {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: #f5f5f5; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.btn-icon {
+    width: 24px; height: 24px;
+    border: none; background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 14px;
+}
+.btn-icon:hover { background: #fee; color: var(--error); }
+.form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Validation controls */
+.validation-bar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--border);
+    margin-top: 12px;
+}
+.spinner-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: var(--primary-lighter);
+    border-radius: var(--radius);
+    font-size: 13px;
+    color: var(--primary);
+}
+.spinner {
+    width: 20px; height: 20px;
+    border: 3px solid var(--primary-lighter);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Results */
+.result-badge {
+    display: inline-block;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+.badge-pass { background: var(--success-bg); color: var(--success); border: 1px solid var(--success); }
+.badge-fail { background: var(--error-bg); color: var(--error); border: 1px solid var(--error); }
+
+.result-counts {
+    display: flex;
+    gap: 12px;
+    margin: 10px 0;
+    font-size: 13px;
+}
+.count-error { color: var(--error); font-weight: 600; }
+.count-warning { color: var(--warning); font-weight: 600; }
+.count-info { color: var(--info); font-weight: 600; }
+
+.result-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+}
+.meta-tag {
+    background: var(--bg);
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.finding-card {
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    border-radius: var(--radius);
+    border-left: 4px solid;
+}
+.finding-error { background: var(--error-bg); border-color: var(--error); }
+.finding-warning { background: var(--warning-bg); border-color: var(--warning); }
+.finding-info { background: var(--info-bg); border-color: var(--info); }
+
+.finding-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.finding-severity {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 1px 6px;
+    border-radius: 3px;
+    color: white;
+}
+.sev-error { background: var(--error); }
+.sev-warning { background: var(--warning); }
+.sev-info { background: var(--info); }
+.finding-code {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: monospace;
+}
+.finding-field {
+    font-size: 11px;
+    color: var(--primary);
+    background: var(--primary-lighter);
+    padding: 0 6px;
+    border-radius: 3px;
+}
+.finding-message { font-size: 13px; margin-bottom: 4px; }
+.finding-suggestion {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.placeholder-text {
+    text-align: center;
+    color: var(--text-muted);
+    padding: 40px 20px;
+    font-size: 14px;
+}
+
+/* History */
+.history-card {
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 4px solid #bdc3c7;
+}
+.history-card:hover {
+    box-shadow: var(--shadow);
+    transform: translateY(-1px);
+}
+.history-card.active { border-left-color: var(--primary); background: var(--primary-lighter); }
+.history-card .hc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.history-card .pcn { font-weight: 600; font-size: 13px; }
+.status-badge {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+.status-draft { background: #eee; color: #777; }
+.status-validated { background: var(--success-bg); color: var(--success); }
+.status-validation_failed { background: var(--error-bg); color: var(--error); }
+.status-validating { background: var(--info-bg); color: var(--info); }
+.status-submitted { background: #ebf5fb; color: #2980b9; }
+.history-card .hc-body {
+    display: flex;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 4px;
+}
+
+/* Toast */
+.toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.toast {
+    padding: 10px 16px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    color: white;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    animation: slideIn 0.3s ease;
+    max-width: 360px;
+}
+.toast-info { background: var(--primary); }
+.toast-error { background: var(--error); }
+.toast-success { background: var(--success); }
+@keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+    <div style="display:flex;align-items:center;">
+        <h1>ClaimGuard</h1>
+        <span class="tagline">AI-Powered Healthcare Claim Validation</span>
+    </div>
+    <div class="header-right">
+        <div class="status-pill" id="llmStatus">
+            <span class="status-dot" id="llmDot"></span>
+            <span id="llmText">LLM: checking...</span>
+        </div>
+        <div class="status-pill" id="apiStatus">
+            <span class="status-dot" id="apiDot"></span>
+            <span id="apiText">API: connecting...</span>
+        </div>
+    </div>
+</header>
+
+<!-- Main layout -->
+<div class="main">
+    <!-- Left: Claim Form -->
+    <div class="form-col">
+        <div class="card">
+            <div class="card-title">
+                <span>CMS-1500 Claim Entry</span>
+                <div class="form-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="loadSampleClaim()">Load Sample</button>
+                    <button class="btn btn-ghost btn-sm" onclick="clearForm()">Clear</button>
+                </div>
+            </div>
+
+            <form id="claimForm" onsubmit="return false;">
+                <!-- Claim ID -->
+                <div class="fieldset">
+                    <div class="fieldset-title">Claim Identification (Box 26)</div>
+                    <div class="field-grid">
+                        <div class="field-group field-wide">
+                            <label>Patient Control Number</label>
+                            <input type="text" id="patient_control_number" required>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subscriber -->
+                <div class="fieldset">
+                    <div class="fieldset-title">Subscriber / Patient (Boxes 1-8)</div>
+                    <div class="field-grid">
+                        <div class="field-group">
+                            <label>Insured's ID (1a)</label>
+                            <input type="text" id="subscriber_id" required>
+                        </div>
+                        <div class="field-group">
+                            <label>First Name (2)</label>
+                            <input type="text" id="subscriber_first_name" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Last Name (2)</label>
+                            <input type="text" id="subscriber_last_name" required>
+                        </div>
+                        <div class="field-group">
+                            <label>DOB (3)</label>
+                            <input type="date" id="subscriber_dob" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Gender (3)</label>
+                            <select id="subscriber_gender">
+                                <option value="M">Male</option>
+                                <option value="F">Female</option>
+                                <option value="U">Unknown</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label>Relationship (6)</label>
+                            <select id="patient_relationship">
+                                <option value="18">Self</option>
+                                <option value="01">Spouse</option>
+                                <option value="19">Child</option>
+                                <option value="21">Other</option>
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <label>City (5)</label>
+                            <input type="text" id="subscriber_city">
+                        </div>
+                        <div class="field-group">
+                            <label>State (5)</label>
+                            <input type="text" id="subscriber_state" maxlength="2">
+                        </div>
+                        <div class="field-group">
+                            <label>Zip (5)</label>
+                            <input type="text" id="subscriber_zip" maxlength="10">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Payer -->
+                <div class="fieldset">
+                    <div class="fieldset-title">Payer / Insurance (Boxes 9-11)</div>
+                    <div class="field-grid">
+                        <div class="field-group">
+                            <label>Payer ID (11c)</label>
+                            <input type="text" id="payer_id" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Payer Name</label>
+                            <input type="text" id="payer_name">
+                        </div>
+                        <div class="field-group">
+                            <label>Group # (11)</label>
+                            <input type="text" id="group_number">
+                        </div>
+                        <div class="field-group">
+                            <label>Prior Auth # (23)</label>
+                            <input type="text" id="prior_auth_number">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Provider -->
+                <div class="fieldset">
+                    <div class="fieldset-title">Billing Provider (Box 33)</div>
+                    <div class="field-grid">
+                        <div class="field-group">
+                            <label>NPI (33a)</label>
+                            <input type="text" id="billing_provider_npi" maxlength="10" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Tax ID (25)</label>
+                            <input type="text" id="billing_provider_tax_id" maxlength="10" required>
+                        </div>
+                        <div class="field-group field-wide">
+                            <label>Provider Name (33)</label>
+                            <input type="text" id="billing_provider_name" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Taxonomy (33b)</label>
+                            <input type="text" id="billing_provider_taxonomy" maxlength="10">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dates & Charges -->
+                <div class="fieldset">
+                    <div class="fieldset-title">Claim Details</div>
+                    <div class="field-grid">
+                        <div class="field-group">
+                            <label>Service Date From</label>
+                            <input type="date" id="service_date_from" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Service Date To</label>
+                            <input type="date" id="service_date_to" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Total Charges (28)</label>
+                            <input type="number" id="total_charge_amount" step="0.01" min="0" required>
+                        </div>
+                        <div class="field-group">
+                            <label>Facility Code (24b)</label>
+                            <input type="text" id="facility_code" value="11" maxlength="2">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Diagnosis Codes -->
+                <div class="fieldset">
+                    <div class="fieldset-title">Diagnosis Codes (Box 21) — ICD-10-CM</div>
+                    <div class="dx-rows" id="diagnosisRows"></div>
+                    <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="addDiagnosisRow()">+ Add Diagnosis</button>
+                </div>
+
+                <!-- Service Lines -->
+                <div class="fieldset">
+                    <div class="fieldset-title">Service Lines (Box 24)</div>
+                    <table class="lines-table">
+                        <thead>
+                            <tr>
+                                <th class="col-narrow">#</th>
+                                <th>Date (24a)</th>
+                                <th class="col-narrow">POS</th>
+                                <th>CPT/HCPCS (24d)</th>
+                                <th class="col-narrow">Mod</th>
+                                <th class="col-med">Dx Ptr (24e)</th>
+                                <th class="col-med">Charges (24f)</th>
+                                <th class="col-narrow">Units</th>
+                                <th class="col-narrow"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="linesBody"></tbody>
+                    </table>
+                    <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="addLineRow()">+ Add Service Line</button>
+                </div>
+
+                <!-- Validation Controls -->
+                <div class="validation-bar">
+                    <button type="button" class="btn btn-primary" id="btnRules" onclick="runValidation(false)">
+                        Validate (Rules Only)
+                    </button>
+                    <button type="button" class="btn btn-ai" id="btnAI" onclick="runValidation(true)">
+                        Validate with AI
+                    </button>
+                    <div class="spinner-wrap" id="spinnerWrap" style="display:none">
+                        <div class="spinner"></div>
+                        <span id="spinnerText">Validating...</span>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Right: Results + History -->
+    <div class="results-col">
+        <!-- Results -->
+        <div class="card" id="resultsCard">
+            <div class="card-title">Validation Results</div>
+            <div id="resultsPlaceholder" class="placeholder-text">
+                Submit a claim and run validation to see results here.
+            </div>
+            <div id="resultsContent" style="display:none">
+                <div id="resultsSummary"></div>
+                <div id="resultsMeta" class="result-meta"></div>
+                <div id="findingsList"></div>
+            </div>
+        </div>
+
+        <!-- History -->
+        <div class="card">
+            <div class="card-title">
+                <span>Claim History</span>
+                <button class="btn btn-ghost btn-sm" onclick="refreshHistory()">Refresh</button>
+            </div>
+            <div id="historyList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+const API = '/api/v1';
+let currentClaimId = null;
+let busy = false;
+
+// === API helpers ===
+async function apiCall(method, path, body) {
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(API + path, opts);
+    const data = await res.json();
+    if (!res.ok) {
+        const msg = data.detail || data.error || data.patient_control_number?.[0] || JSON.stringify(data);
+        throw new Error(msg);
+    }
+    return data;
+}
+
+// === Sample claim ===
+function getSampleClaim() {
+    return {
+        patient_control_number: 'DEMO-' + Date.now(),
+        subscriber_id: 'MEM987654321',
+        subscriber_first_name: 'Maria',
+        subscriber_last_name: 'Rodriguez',
+        subscriber_dob: '1972-08-22',
+        subscriber_gender: 'F',
+        subscriber_city: 'Austin',
+        subscriber_state: 'TX',
+        subscriber_zip: '78701',
+        patient_relationship: '18',
+        payer_id: '00431',
+        payer_name: 'United Healthcare',
+        group_number: 'GRP-500',
+        billing_provider_npi: '1234567893',
+        billing_provider_tax_id: '741852963',
+        billing_provider_name: 'Austin Integrative Medicine',
+        billing_provider_taxonomy: '208D00000X',
+        total_charge_amount: '485.00',
+        facility_code: '11',
+        service_date_from: '2026-02-15',
+        service_date_to: '2026-02-15',
+        diagnosis_codes: [
+            { code: 'E11.9', description: 'Type 2 diabetes mellitus without complications' },
+            { code: 'M54.5', description: 'Low back pain' },
+            { code: 'R26.2', description: 'Difficulty in walking' }
+        ],
+        lines: [
+            { line_number: 1, procedure_code: '99214', diagnosis_pointers: [1,2], charge_amount: '185.00', unit_count: '1.00', service_date_from: '2026-02-15', place_of_service: '11' },
+            { line_number: 2, procedure_code: '80053', diagnosis_pointers: [1], charge_amount: '45.00', unit_count: '1.00', service_date_from: '2026-02-15', place_of_service: '11' },
+            { line_number: 3, procedure_code: '97110', modifier_1: 'GP', diagnosis_pointers: [2,3], charge_amount: '255.00', unit_count: '3.00', service_date_from: '2026-02-15', place_of_service: '11' }
+        ]
+    };
+}
+
+// === Form management ===
+function loadSampleClaim() {
+    const s = getSampleClaim();
+    const fields = ['patient_control_number','subscriber_id','subscriber_first_name','subscriber_last_name',
+        'subscriber_dob','subscriber_gender','subscriber_city','subscriber_state','subscriber_zip',
+        'patient_relationship','payer_id','payer_name','group_number','prior_auth_number',
+        'billing_provider_npi','billing_provider_tax_id','billing_provider_name','billing_provider_taxonomy',
+        'service_date_from','service_date_to','total_charge_amount','facility_code'];
+    fields.forEach(f => {
+        const el = document.getElementById(f);
+        if (el) el.value = s[f] || '';
+    });
+
+    // Diagnosis rows
+    document.getElementById('diagnosisRows').innerHTML = '';
+    s.diagnosis_codes.forEach(dx => addDiagnosisRow(dx.code, dx.description));
+
+    // Lines
+    document.getElementById('linesBody').innerHTML = '';
+    s.lines.forEach(ln => addLineRow(ln));
+
+    currentClaimId = null;
+    showToast('Sample claim loaded', 'info');
+}
+
+function clearForm() {
+    document.getElementById('claimForm').reset();
+    document.getElementById('diagnosisRows').innerHTML = '';
+    document.getElementById('linesBody').innerHTML = '';
+    document.getElementById('patient_control_number').value = 'DEMO-' + Date.now();
+    document.getElementById('resultsPlaceholder').style.display = '';
+    document.getElementById('resultsContent').style.display = 'none';
+    currentClaimId = null;
+}
+
+function addDiagnosisRow(code, desc) {
+    code = code || '';
+    desc = desc || '';
+    const container = document.getElementById('diagnosisRows');
+    const idx = container.children.length;
+    const label = String.fromCharCode(65 + idx);
+    const row = document.createElement('div');
+    row.className = 'dx-row';
+    row.innerHTML =
+        '<span class="dx-label">' + label + '</span>' +
+        '<input type="text" class="dx-code" placeholder="ICD-10" value="' + code + '" maxlength="8" style="height:28px;padding:0 6px;border:1px solid var(--border);border-radius:4px;font-size:13px">' +
+        '<input type="text" class="dx-desc" placeholder="Description" value="' + desc + '" style="height:28px;padding:0 6px;border:1px solid var(--border);border-radius:4px;font-size:13px">' +
+        '<button type="button" class="btn-icon" onclick="this.parentElement.remove()">&times;</button>';
+    container.appendChild(row);
+}
+
+function addLineRow(data) {
+    data = data || {};
+    const tbody = document.getElementById('linesBody');
+    const num = tbody.children.length + 1;
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+        '<td>' + num + '</td>' +
+        '<td><input type="date" class="ln-date" value="' + (data.service_date_from || '') + '"></td>' +
+        '<td><input type="text" class="ln-pos" value="' + (data.place_of_service || '11') + '" maxlength="2"></td>' +
+        '<td><input type="text" class="ln-cpt" value="' + (data.procedure_code || '') + '" maxlength="5"></td>' +
+        '<td><input type="text" class="ln-mod" value="' + (data.modifier_1 || '') + '" maxlength="2"></td>' +
+        '<td><input type="text" class="ln-dxptr" value="' + (data.diagnosis_pointers || []).join(',') + '"></td>' +
+        '<td><input type="number" class="ln-charge" value="' + (data.charge_amount || '') + '" step="0.01" min="0"></td>' +
+        '<td><input type="number" class="ln-units" value="' + (data.unit_count || '1') + '" step="0.01" min="0"></td>' +
+        '<td><button type="button" class="btn-icon" onclick="this.closest(\'tr\').remove()">&times;</button></td>';
+    tbody.appendChild(tr);
+}
+
+function collectFormData() {
+    const val = id => document.getElementById(id)?.value || '';
+
+    // Diagnosis codes
+    const dxRows = document.querySelectorAll('#diagnosisRows .dx-row');
+    const diagnosis_codes = [];
+    dxRows.forEach(row => {
+        const code = row.querySelector('.dx-code').value.trim();
+        const desc = row.querySelector('.dx-desc').value.trim();
+        if (code) diagnosis_codes.push({ code, description: desc });
+    });
+
+    // Service lines
+    const lineRows = document.querySelectorAll('#linesBody tr');
+    const lines = [];
+    lineRows.forEach((tr, i) => {
+        const cpt = tr.querySelector('.ln-cpt').value.trim();
+        if (!cpt) return;
+        const ptrs = tr.querySelector('.ln-dxptr').value.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+        const line = {
+            line_number: i + 1,
+            procedure_code: cpt,
+            diagnosis_pointers: ptrs,
+            charge_amount: tr.querySelector('.ln-charge').value || '0',
+            unit_count: tr.querySelector('.ln-units').value || '1',
+            service_date_from: tr.querySelector('.ln-date').value,
+            place_of_service: tr.querySelector('.ln-pos').value || '11',
+        };
+        const mod = tr.querySelector('.ln-mod').value.trim();
+        if (mod) line.modifier_1 = mod;
+        lines.push(line);
+    });
+
+    return {
+        patient_control_number: val('patient_control_number'),
+        subscriber_id: val('subscriber_id'),
+        subscriber_first_name: val('subscriber_first_name'),
+        subscriber_last_name: val('subscriber_last_name'),
+        subscriber_dob: val('subscriber_dob'),
+        subscriber_gender: val('subscriber_gender'),
+        subscriber_city: val('subscriber_city'),
+        subscriber_state: val('subscriber_state'),
+        subscriber_zip: val('subscriber_zip'),
+        patient_relationship: val('patient_relationship'),
+        payer_id: val('payer_id'),
+        payer_name: val('payer_name'),
+        group_number: val('group_number'),
+        prior_auth_number: val('prior_auth_number'),
+        billing_provider_npi: val('billing_provider_npi'),
+        billing_provider_tax_id: val('billing_provider_tax_id'),
+        billing_provider_name: val('billing_provider_name'),
+        billing_provider_taxonomy: val('billing_provider_taxonomy'),
+        total_charge_amount: val('total_charge_amount'),
+        facility_code: val('facility_code') || '11',
+        frequency_code: '1',
+        service_date_from: val('service_date_from'),
+        service_date_to: val('service_date_to'),
+        diagnosis_codes,
+        lines,
+    };
+}
+
+// === Validation ===
+async function runValidation(includeAI) {
+    if (busy) return;
+    busy = true;
+    const t0 = performance.now();
+
+    setButtons(false);
+    showSpinner(includeAI ? 'Creating claim...' : 'Creating claim...');
+
+    try {
+        const claimData = collectFormData();
+        const claim = await apiCall('POST', '/claims/', claimData);
+        currentClaimId = claim.id;
+
+        showSpinner(includeAI ? 'Running AI validation (may take 10-30s)...' : 'Running rule-based validation...');
+        const result = await apiCall('POST', '/claims/' + claim.id + '/validate/', {
+            include_ai: includeAI,
+            async: false,
+        });
+
+        // Fetch full validation details (includes context, validator_name, etc.)
+        let fullFindings = null;
+        try {
+            const history = await apiCall('GET', '/claims/' + claim.id + '/validations/');
+            if (history.length > 0) fullFindings = history[0];
+        } catch (e) { /* use inline result */ }
+
+        const elapsed = Math.round(performance.now() - t0);
+        displayResults(result, fullFindings, elapsed, includeAI);
+        refreshHistory();
+        showToast(result.is_valid ? 'Claim validated successfully' : 'Validation found issues', result.is_valid ? 'success' : 'error');
+    } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+    } finally {
+        hideSpinner();
+        setButtons(true);
+        busy = false;
+    }
+}
+
+function displayResults(result, fullResult, elapsed, wasAI) {
+    document.getElementById('resultsPlaceholder').style.display = 'none';
+    document.getElementById('resultsContent').style.display = '';
+
+    // Summary
+    const summary = document.getElementById('resultsSummary');
+    const infoCount = result.findings.filter(f => f.severity === 'info').length;
+    summary.innerHTML =
+        '<div class="result-badge ' + (result.is_valid ? 'badge-pass' : 'badge-fail') + '">' +
+        (result.is_valid ? 'PASSED' : 'FAILED') + '</div>' +
+        '<div class="result-counts">' +
+        '<span class="count-error">' + result.total_errors + ' error' + (result.total_errors !== 1 ? 's' : '') + '</span>' +
+        '<span class="count-warning">' + result.total_warnings + ' warning' + (result.total_warnings !== 1 ? 's' : '') + '</span>' +
+        '<span class="count-info">' + infoCount + ' info</span>' +
+        '</div>';
+
+    // Meta
+    const meta = document.getElementById('resultsMeta');
+    let metaHTML = '<span class="meta-tag">Round-trip: ' + elapsed + 'ms</span>' +
+        '<span class="meta-tag">Mode: ' + (wasAI ? 'Rules + AI' : 'Rules Only') + '</span>';
+
+    if (fullResult && fullResult.duration_ms) {
+        metaHTML += '<span class="meta-tag">Server: ' + fullResult.duration_ms + 'ms</span>';
+    }
+    if (fullResult && fullResult.findings) {
+        const aiF = fullResult.findings.find(f => f.context && f.context.ai_provider);
+        if (aiF) {
+            metaHTML += '<span class="meta-tag">Provider: ' + aiF.context.ai_provider + '</span>';
+            metaHTML += '<span class="meta-tag">Model: ' + aiF.context.ai_model + '</span>';
+            updateLLMStatus(aiF.context.ai_provider, aiF.context.ai_model);
+        }
+    }
+    meta.innerHTML = metaHTML;
+
+    // Use fullResult findings if available (has more detail), else inline
+    const findings = fullResult ? fullResult.findings : result.findings;
+    const list = document.getElementById('findingsList');
+    list.innerHTML = '';
+
+    if (!findings || findings.length === 0) {
+        list.innerHTML = '<div class="placeholder-text" style="padding:20px">No issues found. Claim is clean!</div>';
+        return;
+    }
+
+    const sevOrder = { error: 0, warning: 1, info: 2 };
+    const sorted = [...findings].sort((a, b) => (sevOrder[a.severity] || 3) - (sevOrder[b.severity] || 3));
+
+    sorted.forEach(f => {
+        const card = document.createElement('div');
+        card.className = 'finding-card finding-' + f.severity;
+
+        let html = '<div class="finding-header">' +
+            '<span class="finding-severity sev-' + f.severity + '">' + f.severity.toUpperCase() + '</span>' +
+            '<span class="finding-code">' + (f.code || '') + '</span>';
+        if (f.field_name) html += '<span class="finding-field">' + f.field_name + '</span>';
+        if (f.validator_name) html += '<span class="finding-code" style="margin-left:auto">' + f.validator_name + '</span>';
+        html += '</div>';
+
+        if (f.message) html += '<div class="finding-message">' + escapeHtml(f.message) + '</div>';
+        if (f.suggestion) html += '<div class="finding-suggestion">' + escapeHtml(f.suggestion) + '</div>';
+
+        card.innerHTML = html;
+        list.appendChild(card);
+    });
+}
+
+// === History ===
+async function refreshHistory() {
+    try {
+        const data = await apiCall('GET', '/claims/');
+        const list = document.getElementById('historyList');
+        if (!data.results || data.results.length === 0) {
+            list.innerHTML = '<div class="placeholder-text" style="padding:20px">No claims yet.</div>';
+            return;
+        }
+        list.innerHTML = '';
+        data.results.slice(0, 20).forEach(c => {
+            const card = document.createElement('div');
+            card.className = 'history-card' + (c.id === currentClaimId ? ' active' : '');
+            card.onclick = () => loadClaimIntoForm(c.id);
+            card.innerHTML =
+                '<div class="hc-header">' +
+                '<span class="pcn">' + c.patient_control_number + '</span>' +
+                '<span class="status-badge status-' + c.status + '">' + c.status.replace('_', ' ') + '</span>' +
+                '</div>' +
+                '<div class="hc-body">' +
+                '<span>' + (c.billing_provider_name || 'N/A') + '</span>' +
+                '<span>$' + c.total_charge_amount + '</span>' +
+                '<span>' + new Date(c.created_at).toLocaleDateString() + '</span>' +
+                '</div>';
+            list.appendChild(card);
+        });
+    } catch (e) {
+        showToast('History: ' + e.message, 'error');
+    }
+}
+
+async function loadClaimIntoForm(id) {
+    try {
+        const c = await apiCall('GET', '/claims/' + id + '/');
+        currentClaimId = id;
+
+        const fields = ['patient_control_number','subscriber_id','subscriber_first_name','subscriber_last_name',
+            'subscriber_dob','subscriber_gender','subscriber_city','subscriber_state','subscriber_zip',
+            'patient_relationship','payer_id','payer_name','group_number','prior_auth_number',
+            'billing_provider_npi','billing_provider_tax_id','billing_provider_name','billing_provider_taxonomy',
+            'service_date_from','service_date_to','total_charge_amount','facility_code'];
+        fields.forEach(f => {
+            const el = document.getElementById(f);
+            if (el) el.value = c[f] || '';
+        });
+
+        document.getElementById('diagnosisRows').innerHTML = '';
+        (c.diagnosis_codes || []).forEach(dx => addDiagnosisRow(dx.code, dx.description));
+
+        document.getElementById('linesBody').innerHTML = '';
+        (c.lines || []).forEach(ln => addLineRow({
+            service_date_from: ln.service_date_from,
+            place_of_service: ln.place_of_service,
+            procedure_code: ln.procedure_code,
+            modifier_1: ln.modifier_1,
+            diagnosis_pointers: ln.diagnosis_pointers,
+            charge_amount: ln.charge_amount,
+            unit_count: ln.unit_count,
+        }));
+
+        // Load validation results
+        if (c.latest_validation) {
+            try {
+                const history = await apiCall('GET', '/claims/' + id + '/validations/');
+                if (history.length > 0) {
+                    const vr = history[0];
+                    displayResults({
+                        is_valid: vr.is_valid,
+                        total_errors: vr.total_errors,
+                        total_warnings: vr.total_warnings,
+                        findings: vr.findings,
+                    }, vr, vr.duration_ms || 0, vr.findings.some(f => f.validator_type === 'ai_powered'));
+                }
+            } catch (e) { /* ignore */ }
+        } else {
+            document.getElementById('resultsPlaceholder').style.display = '';
+            document.getElementById('resultsContent').style.display = 'none';
+        }
+
+        refreshHistory();
+        showToast('Loaded ' + c.patient_control_number, 'info');
+    } catch (e) {
+        showToast('Load failed: ' + e.message, 'error');
+    }
+}
+
+// === UI helpers ===
+function showSpinner(text) {
+    document.getElementById('spinnerWrap').style.display = 'flex';
+    document.getElementById('spinnerText').textContent = text;
+}
+function hideSpinner() {
+    document.getElementById('spinnerWrap').style.display = 'none';
+}
+function setButtons(enabled) {
+    document.getElementById('btnRules').disabled = !enabled;
+    document.getElementById('btnAI').disabled = !enabled;
+}
+function showToast(msg, type) {
+    type = type || 'info';
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast toast-' + type;
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+function escapeHtml(s) {
+    const div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+}
+function updateLLMStatus(provider, model) {
+    document.getElementById('llmDot').className = 'status-dot connected';
+    document.getElementById('llmText').textContent = 'LLM: ' + provider + ' / ' + model;
+}
+async function checkApiStatus() {
+    try {
+        await apiCall('GET', '/claims/');
+        document.getElementById('apiDot').className = 'status-dot connected';
+        document.getElementById('apiText').textContent = 'API: connected';
+    } catch (e) {
+        document.getElementById('apiDot').className = 'status-dot error';
+        document.getElementById('apiText').textContent = 'API: offline';
+    }
+}
+
+// === Init ===
+document.addEventListener('DOMContentLoaded', () => {
+    checkApiStatus();
+    refreshHistory();
+    loadSampleClaim();
+});
+</script>
+</body>
+</html>
